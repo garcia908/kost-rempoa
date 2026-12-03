@@ -7,6 +7,7 @@ $user = getenv('DB_USER');
 $pass = getenv('DB_PASSWORD');
 $db = getenv('DB_NAME');
 $configuredPort = getenv('DB_PORT');
+$sslCaPath = getenv('DB_SSL_CA_PATH');
 
 if ($isProduction) {
     foreach (['DB_HOST' => $host, 'DB_USER' => $user, 'DB_PASSWORD' => $pass, 'DB_NAME' => $db] as $name => $value) {
@@ -34,13 +35,35 @@ if ($configuredPort !== false && $configuredPort !== '') {
     $ports = [$port];
 }
 
+if ($isProduction) {
+    if ($sslCaPath === false || $sslCaPath === '') {
+        $sslCaPath = __DIR__ . '/tidb-ca.pem';
+    }
+
+    if (!is_file($sslCaPath) || !is_readable($sslCaPath)) {
+        error_log('The MySQL TLS CA certificate is missing or unreadable.');
+        http_response_code(503);
+        exit('Database TLS is not configured.');
+    }
+}
+
 // Nonaktifkan lemparan exception otomatis agar error ditangani secara prosedural
 mysqli_report(MYSQLI_REPORT_OFF);
 
 $con = null;
 foreach ($ports as $port) {
     $connection = mysqli_init();
-    if ($connection && @mysqli_real_connect($connection, $host, $user, $pass, $db, $port)) {
+    if (!$connection) {
+        continue;
+    }
+
+    $clientFlags = 0;
+    if ($isProduction) {
+        mysqli_ssl_set($connection, null, null, $sslCaPath, null, null);
+        $clientFlags = MYSQLI_CLIENT_SSL | MYSQLI_CLIENT_SSL_VERIFY_SERVER_CERT;
+    }
+
+    if (@mysqli_real_connect($connection, $host, $user, $pass, $db, $port, null, $clientFlags)) {
         $con = $connection;
         break;
     }

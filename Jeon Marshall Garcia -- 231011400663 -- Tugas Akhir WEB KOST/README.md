@@ -13,7 +13,10 @@ The production deployment requires an external MySQL database and these Vercel e
 - `DB_NAME`
 - `DB_USER`
 - `DB_PASSWORD`
+- `DB_SSL_CA_PATH` (optional; defaults to `config/tidb-ca.pem`)
 - `APP_AUTH_USER`
 - `APP_AUTH_PASSWORD`
 
 The app requires HTTP Basic authentication in production. Set a strong, unique username and password directly in Vercel's environment settings. Do not commit secrets or `.env` files.
+
+Public MySQL endpoints must use TLS. For TiDB Cloud, download its public CA certificate to `config/tidb-ca.pem`, or set `DB_SSL_CA_PATH` to the certificate path inside the container.

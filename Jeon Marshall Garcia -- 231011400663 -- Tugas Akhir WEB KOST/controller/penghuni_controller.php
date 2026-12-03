@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/koneksi.php';
 require_once __DIR__ . '/../model/kamar_model.php';
 require_once __DIR__ . '/../model/penghuni_model.php';

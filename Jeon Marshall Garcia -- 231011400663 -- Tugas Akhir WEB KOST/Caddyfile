@@ -1,0 +1,9 @@
+:{$PORT:80} {
+    root * /app
+    encode zstd gzip
+
+    @privateFiles path /db_kost.sql /.env /.env.* /Dockerfile /Caddyfile /config/* /model/* /view/*.php
+    respond @privateFiles 404
+
+    php_server
+}

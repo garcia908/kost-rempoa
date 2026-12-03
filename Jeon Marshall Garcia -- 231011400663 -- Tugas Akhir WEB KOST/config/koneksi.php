@@ -1,23 +1,60 @@
 <?php
 date_default_timezone_set('Asia/Jakarta');
 
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db   = "db_kost";
+$isProduction = getenv('VERCEL') === '1' || getenv('APP_ENV') === 'production';
+$host = getenv('DB_HOST');
+$user = getenv('DB_USER');
+$pass = getenv('DB_PASSWORD');
+$db = getenv('DB_NAME');
+$configuredPort = getenv('DB_PORT');
+
+if ($isProduction) {
+    foreach (['DB_HOST' => $host, 'DB_USER' => $user, 'DB_PASSWORD' => $pass, 'DB_NAME' => $db] as $name => $value) {
+        if ($value === false || $value === '') {
+            error_log("Required environment variable {$name} is missing.");
+            http_response_code(503);
+            exit('Database configuration is incomplete.');
+        }
+    }
+}
+
+$host = ($host === false || $host === '') ? 'localhost' : $host;
+$user = ($user === false || $user === '') ? 'root' : $user;
+$pass = ($pass === false) ? '' : $pass;
+$db = ($db === false || $db === '') ? 'db_kost' : $db;
+
+$ports = [3306, 3307];
+if ($configuredPort !== false && $configuredPort !== '') {
+    $port = filter_var($configuredPort, FILTER_VALIDATE_INT);
+    if ($port === false || $port < 1 || $port > 65535) {
+        error_log('DB_PORT must be a valid TCP port.');
+        http_response_code(503);
+        exit('Database configuration is invalid.');
+    }
+    $ports = [$port];
+}
 
 // Nonaktifkan lemparan exception otomatis agar error ditangani secara prosedural
 mysqli_report(MYSQLI_REPORT_OFF);
 
-// Coba port default (3306); jika gagal, otomatis coba port 3307 (sesuai my.ini XAMPP)
-$con = @mysqli_connect($host, $user, $pass, $db);
-if (!$con) {
-    $con = @mysqli_connect($host, $user, $pass, $db, 3307);
+$con = null;
+foreach ($ports as $port) {
+    $connection = mysqli_init();
+    if ($connection && @mysqli_real_connect($connection, $host, $user, $pass, $db, $port)) {
+        $con = $connection;
+        break;
+    }
 }
 
 if (!$con) {
-    die("Koneksi ke database gagal: " . mysqli_connect_error());
+    error_log('MySQL connection failed: ' . (mysqli_connect_error() ?: 'unknown connection error'));
+    http_response_code(503);
+    exit('Database is temporarily unavailable.');
 }
 
-mysqli_set_charset($con, "utf8mb4");
+if (!mysqli_set_charset($con, 'utf8mb4')) {
+    error_log('Could not set the MySQL connection character set to utf8mb4.');
+    http_response_code(503);
+    exit('Database connection is unavailable.');
+}
 ?>

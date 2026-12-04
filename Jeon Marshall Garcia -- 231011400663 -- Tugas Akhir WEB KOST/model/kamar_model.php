@@ -3,19 +3,23 @@ function get_all_kamar($con)
 {
     $sql = "SELECT k.*, p.id_penghuni, p.nama_penghuni
             FROM tb_kamar k
-            LEFT JOIN tb_penghuni p ON p.id_penghuni = (
-                SELECT MAX(p2.id_penghuni)
-                FROM tb_penghuni p2
-                WHERE p2.id_kamar = k.id_kamar
-            )
+            LEFT JOIN (
+                SELECT id_kamar, MAX(id_penghuni) AS id_penghuni
+                FROM tb_penghuni
+                GROUP BY id_kamar
+            ) latest_p ON latest_p.id_kamar = k.id_kamar
+            LEFT JOIN tb_penghuni p ON p.id_penghuni = latest_p.id_penghuni
             ORDER BY k.no_kamar ASC";
     $result = mysqli_query($con, $sql);
 
+    if (!$result) {
+        error_log('Could not load rooms: ' . mysqli_error($con));
+        return [];
+    }
+
     $data = [];
-    if ($result) {
-        while ($row = mysqli_fetch_assoc($result)) {
-            $data[] = $row;
-        }
+    while ($row = mysqli_fetch_assoc($result)) {
+        $data[] = $row;
     }
     return $data;
 }
@@ -52,14 +56,20 @@ function get_kamar_with_penghuni_by_id($con, $id_kamar)
     $sql = "SELECT k.*, p.id_penghuni, p.nama_penghuni, p.no_hp,
                    p.tanggal_masuk, p.lama_sewa
             FROM tb_kamar k
-            LEFT JOIN tb_penghuni p ON p.id_penghuni = (
-                SELECT MAX(p2.id_penghuni)
-                FROM tb_penghuni p2
-                WHERE p2.id_kamar = k.id_kamar
-            )
+            LEFT JOIN (
+                SELECT id_kamar, MAX(id_penghuni) AS id_penghuni
+                FROM tb_penghuni
+                GROUP BY id_kamar
+            ) latest_p ON latest_p.id_kamar = k.id_kamar
+            LEFT JOIN tb_penghuni p ON p.id_penghuni = latest_p.id_penghuni
             WHERE k.id_kamar = $id_kamar
             LIMIT 1";
     $result = mysqli_query($con, $sql);
+
+    if (!$result) {
+        error_log('Could not load room with occupant: ' . mysqli_error($con));
+        return null;
+    }
 
     if ($result && mysqli_num_rows($result) > 0) {
         return mysqli_fetch_assoc($result);
